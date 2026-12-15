@@ -1,0 +1,90 @@
+name: Build PrismKey APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Works with the project at the repo root, inside a folder, or uploaded as a .zip
+      - name: Locate Gradle project root
+        id: locate
+        run: |
+          find_project() {
+            find . -path ./.git -prune -o \( -name settings.gradle.kts -o -name settings.gradle \) -print \
+              | awk -F/ '{print NF, $0}' | sort -n | head -n 1 | cut -d' ' -f2-
+          }
+          FOUND=$(find_project)
+          if [ -z "$FOUND" ]; then
+            ZIP=$(find . -path ./.git -prune -o -name '*.zip' -print | sort -V | tail -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Unzipping: $ZIP"
+              unzip -q -o "$ZIP" -d _unzipped
+              FOUND=$(find_project)
+            fi
+          fi
+          if [ -z "$FOUND" ]; then
+            echo "::error::No settings.gradle.kts or project .zip in this repository. Upload the project files."
+            echo "Files in the repository:"
+            find . -path ./.git -prune -o -type f -print
+            exit 1
+          fi
+          DIR=$(dirname "$FOUND")
+          echo "Gradle project: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # 1) Debug APK
+      - name: Build Debug APK
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle assembleDebug --stacktrace --no-daemon 2>&1 | tee build-debug.log; exit ${PIPESTATUS[0]}
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrismKey-APK-debug
+          path: ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # 2) Release APK (R8 optimised = much smoother typing). Use this one on your phone.
+      - name: Build Release APK (fast)
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: gradle assembleRelease --stacktrace --no-daemon 2>&1 | tee build-release.log; exit ${PIPESTATUS[0]}
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrismKey-APK-release-FAST
+          path: ${{ steps.locate.outputs.dir }}/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      # If anything fails, the real error text is saved here so it can be read directly.
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            **/build-debug.log
+            **/build-release.log
+          if-no-files-found: ignore
