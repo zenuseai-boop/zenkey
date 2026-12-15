@@ -1,0 +1,12 @@
+Burmese speech recognition model by freococo. ONNX export by thura2.
+https://huggingface.co/freococo/myanmar_asr
+https://huggingface.co/thura2/freococo-myanmar-asr-onnx
+Model and vocabulary distributed under Apache License 2.0.
+ONNX Runtime © Microsoft Corporation. Distributed under the MIT license.
+See Model-LICENSE.txt, Runtime-LICENSE.txt and Runtime-Notices.txt.
+MBoard modifies the original ONNX graph using 4-bit MatMul weights and FP16 convolution weights, serializes it as a file-backed ORT model, and runs it with ONNX Runtime for Android 1.24.2.
+Recognition and voice notes based on MSpeech under the MIT license.
+
+Silero VAD v6.3 by Silero Team, MIT license (Silero-VAD-LICENSE.txt).
+Unmodified 16 kHz model for offline speech endpoint detection.
+https://github.com/snakers4/silero-vad/blob/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad_16k_op15.onnx
